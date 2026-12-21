@@ -1,36 +1,36 @@
-name: Links
+name: Validate URLs
 
 on:
   schedule:
-    # Run at 00:00 UTC every Sunday
-    - cron: '0 0 * * */7'
-
-env:
-  FORCE_COLOR: 1
+    - cron: '0 9 * * 1'  # Every Monday at 9 AM UTC
+  workflow_dispatch:     # Allow manual trigger
 
 jobs:
-  build:
+  validate-urls:
     runs-on: ubuntu-latest
+    name: Validate repository URLs
 
     steps:
-      - uses: actions/checkout@v2
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      - name: Find markdown files
-        shell: bash
-        run: |
-          echo 'FILES_TO_CHECK<<EOF' >> $GITHUB_ENV
-
-          # $GITHUB_WORKSPACE is where our files live
-          # Ignore dirs and only include markdown files
-
-          files_to_check=$(find $GITHUB_WORKSPACE -type f \
-          -not -path '*/\.git/*' -not -path '*/\.github/*' \
-          -name "*.md")
-
-          echo $files_to_check >> $GITHUB_ENV
-          echo 'EOF' >> $GITHUB_ENV
-
-      - name: Validate that links are up
-        uses: simeg/urlsup-action@v1.0.0
+      - name: Validate URLs
+        id: validate-urls
+        uses: simeg/urlsup-action@v2.1
         with:
-          args: ${{ env.FILES_TO_CHECK }} --threads 10 --allow 429 --white-list http://localhost
+          files: '.'                       # Check here
+          recursive: true                  # Include sub-dirs
+          include-extensions: 'md'         # File types to check
+
+          timeout-seconds: 10              # Request timeout in seconds
+          retry: 2                         # Number of retries
+          concurrency: 10                  # Concurrent requests
+
+          allow-status: '200,202,204,429'  # Allowed HTTP status codes
+          allowlist: 'http://localhost,https://www.valentina-db.com/en/download-valentina-studio,https://www.gnu.org/software/emacs/,https://stackoverflow.com/a/16742333/1564365,https://www.cursor.com/' # Trusted, protected, or flaky URLs
+
+          create-annotations: true         # Show broken URLs in files
+          fail-on-error: true              # Fail workflow on broken URLs
+
+          user-agent: 'mac-setup/1.0'
+

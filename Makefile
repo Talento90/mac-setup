@@ -1,46 +1,58 @@
-.PHONY: ci deploy deps install lint serve
+.PHONY: ci build deploy deps lint serve typecheck test verify-build
 
-GITBOOK 	= $(shell command -v ./node_modules/.bin/gitbook 2> /dev/null)
+YARN			= $(shell command -v yarn 2> /dev/null)
 MARKDOWNLINT	= $(shell command -v ./node_modules/.bin/markdownlint 2> /dev/null)
-YARN		= $(shell command -v yarn 2> /dev/null)
 
+# This is run on CI to verify linting/types are OK and that the guide builds
+ci: lint typecheck test build verify-build
 
-# This is run on CI to verify linting is OK and that the guide builds
-ci: lint
-	$(GITBOOK) install && $(GITBOOK) build
+# Build the Docusaurus site
+build:
+ifeq ($(YARN),)
+	$(error "yarn is not available, please install Yarn")
+else
+	$(YARN) run build
+endif
 
-
-# Deploy new version of the guide. Will update list of contributors
+# Deploy new version of the guide
 deploy:
-	sh ./scripts/publish_gitbook.sh
+	bash ./scripts/publish_docusaurus.sh
 
+test:
+	$(YARN) run test
+
+verify-build:
+	$(YARN) run verify:build
 
 # Install dependencies
 deps:
 ifeq ($(YARN),)
-	$(error "yarn is not available, please install it")
+	$(error "yarn is not available, please install Yarn")
 else
-	$(YARN)
+	$(YARN) install
 endif
 
-# Install dependencies and gitbook
-install: deps
-	$(GITBOOK) install
-
+# Type-check the Docusaurus config and React components
+typecheck:
+ifeq ($(YARN),)
+	$(error "yarn is not available, please install Yarn")
+else
+	$(YARN) run typecheck
+endif
 
 # Lint markdown files
 lint:
 ifeq ($(MARKDOWNLINT),)
 	$(error "markdownlint is not installed, run 'make deps' to install it")
 else
-	@$(MARKDOWNLINT) . --ignore node_modules && echo 'All good 👌'
+	@$(MARKDOWNLINT) . --ignore node_modules --ignore build && echo 'All good 👌'
 endif
 
-
-# Start a server that serves the guide locally
+# Start a development server
 serve:
-ifeq ($(GITBOOK),)
-	$(error "GitBook is not available, please run 'make install' first")
+ifeq ($(YARN),)
+	$(error "yarn is not available, please install Yarn")
 else
-	$(GITBOOK) serve
+	@$(YARN) start || (echo "❌ Error: 'make serve' failed!" && echo "💡 Try running 'make deps' first to install dependencies" && exit 1)
 endif
+
